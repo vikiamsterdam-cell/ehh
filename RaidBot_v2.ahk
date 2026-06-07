@@ -123,14 +123,26 @@ ToggleBot(*) {
     global toggle
     toggle := !toggle
     if (toggle) {
-        ApplySettings()
+        try {
+            ApplySettings()
+        } catch {
+            toggle := false
+            return
+        }
         lblStatus.Text := "RUNNING"
         btnToggle.Text := "STOP (F5)"
-        clickSpot(CORDS["AutoRaid"], 1000)
-        Sleep AUTO_DELAY
-        Sleep LOADING_SCREEN
-        while (toggle)
-            runRaidLoop()
+        try {
+            clickSpot(CORDS["AutoRaid"], 1000)
+            Sleep AUTO_DELAY
+            Sleep LOADING_SCREEN
+            while (toggle)
+                runRaidLoop()
+        } catch as err {
+            toggle := false
+            lblStatus.Text := "ERROR"
+            btnToggle.Text := "START (F5)"
+            MsgBox("Bot stopped due to error: " err.Message "`n`nAt: " err.What, "Raid Bot - Runtime Error", "Icon!")
+        }
     } else {
         lblStatus.Text := "STOPPED"
         btnToggle.Text := "START (F5)"
@@ -141,26 +153,34 @@ ApplySettings(*) {
     global WALK_DOOR, WALK_BOSS, BOSS_KILL, RAID_DOWNTIME, AUTO_DELAY, LOADING_SCREEN
     global CORDS, CLICK_AREA, CLICK_LEVER
 
-    WALK_DOOR      := Integer(edWalkDoor.Value)
-    WALK_BOSS      := Integer(edWalkBoss.Value)
-    BOSS_KILL      := Integer(edBossKill.Value)
-    RAID_DOWNTIME  := Integer(edRaidDown.Value)
-    AUTO_DELAY     := Integer(edAutoDelay.Value)
-    LOADING_SCREEN := Integer(edLoading.Value)
+    try {
+        WALK_DOOR      := ParsePositiveInt(edWalkDoor.Value, "Walk to Door")
+        WALK_BOSS      := ParsePositiveInt(edWalkBoss.Value, "Walk to Boss")
+        BOSS_KILL      := ParsePositiveInt(edBossKill.Value, "Boss Kill Time")
+        RAID_DOWNTIME  := ParsePositiveInt(edRaidDown.Value, "Raid Downtime")
+        AUTO_DELAY     := ParsePositiveInt(edAutoDelay.Value, "Auto Delay")
+        LOADING_SCREEN := ParsePositiveInt(edLoading.Value, "Loading Screen")
 
-    CORDS["AutoRaid"] := [Integer(edAR_x.Value), Integer(edAR_y.Value)]
-    CORDS["Lever2"]   := [Integer(edL2_x.Value), Integer(edL2_y.Value)]
-    CORDS["OkayBtn"]  := [Integer(edOK_x.Value), Integer(edOK_y.Value)]
+        CORDS["AutoRaid"] := [ParsePositiveInt(edAR_x.Value, "AutoRaid X"), ParsePositiveInt(edAR_y.Value, "AutoRaid Y")]
+        CORDS["Lever2"]   := [ParsePositiveInt(edL2_x.Value, "Lever2 X"), ParsePositiveInt(edL2_y.Value, "Lever2 Y")]
+        CORDS["OkayBtn"]  := [ParsePositiveInt(edOK_x.Value, "OkayBtn X"), ParsePositiveInt(edOK_y.Value, "OkayBtn Y")]
 
-    CLICK_AREA["x1"] := Integer(edCA_x1.Value)
-    CLICK_AREA["y1"] := Integer(edCA_y1.Value)
-    CLICK_AREA["x2"] := Integer(edCA_x2.Value)
-    CLICK_AREA["y2"] := Integer(edCA_y2.Value)
+        CLICK_AREA["x1"] := ParsePositiveInt(edCA_x1.Value, "Click Area X1")
+        CLICK_AREA["y1"] := ParsePositiveInt(edCA_y1.Value, "Click Area Y1")
+        CLICK_AREA["x2"] := ParsePositiveInt(edCA_x2.Value, "Click Area X2")
+        CLICK_AREA["y2"] := ParsePositiveInt(edCA_y2.Value, "Click Area Y2")
 
-    CLICK_LEVER["x1"] := Integer(edCL_x1.Value)
-    CLICK_LEVER["y1"] := Integer(edCL_y1.Value)
-    CLICK_LEVER["x2"] := Integer(edCL_x2.Value)
-    CLICK_LEVER["y2"] := Integer(edCL_y2.Value)
+        CLICK_LEVER["x1"] := ParsePositiveInt(edCL_x1.Value, "Lever Click X1")
+        CLICK_LEVER["y1"] := ParsePositiveInt(edCL_y1.Value, "Lever Click Y1")
+        CLICK_LEVER["x2"] := ParsePositiveInt(edCL_x2.Value, "Lever Click X2")
+        CLICK_LEVER["y2"] := ParsePositiveInt(edCL_y2.Value, "Lever Click Y2")
+
+        ValidateBounds(CLICK_AREA, "Click Area")
+        ValidateBounds(CLICK_LEVER, "Lever Click")
+    } catch as err {
+        MsgBox("Settings Error: " err.Message, "Raid Bot - Invalid Input", "Icon!")
+        throw err
+    }
 }
 
 ResetDefaults(*) {
@@ -198,14 +218,26 @@ F5:: {
     global toggle
     toggle := !toggle
     if (toggle) {
-        ApplySettings()
+        try {
+            ApplySettings()
+        } catch {
+            toggle := false
+            return
+        }
         lblStatus.Text := "RUNNING"
         btnToggle.Text := "STOP (F5)"
-        clickSpot(CORDS["AutoRaid"], 1000)
-        Sleep AUTO_DELAY
-        Sleep LOADING_SCREEN
-        while (toggle)
-            runRaidLoop()
+        try {
+            clickSpot(CORDS["AutoRaid"], 1000)
+            Sleep AUTO_DELAY
+            Sleep LOADING_SCREEN
+            while (toggle)
+                runRaidLoop()
+        } catch as err {
+            toggle := false
+            lblStatus.Text := "ERROR"
+            btnToggle.Text := "START (F5)"
+            MsgBox("Bot stopped due to error: " err.Message "`n`nAt: " err.What, "Raid Bot - Runtime Error", "Icon!")
+        }
     } else {
         lblStatus.Text := "STOPPED"
         btnToggle.Text := "START (F5)"
@@ -263,6 +295,25 @@ runRaidLoop() {
 
     runCount++
     lblRuns.Text := runCount
+}
+
+; ─────────────────────────────────────────
+;  VALIDATION
+; ─────────────────────────────────────────
+ParsePositiveInt(value, fieldName) {
+    value := Trim(value)
+    if (value = "")
+        throw ValueError(fieldName " cannot be empty")
+    if !RegExMatch(value, "^\d+$")
+        throw ValueError(fieldName " must be a positive integer, got: '" value "'")
+    return Integer(value)
+}
+
+ValidateBounds(area, areaName) {
+    if (area["x1"] >= area["x2"])
+        throw ValueError(areaName ": X1 (" area["x1"] ") must be less than X2 (" area["x2"] ")")
+    if (area["y1"] >= area["y2"])
+        throw ValueError(areaName ": Y1 (" area["y1"] ") must be less than Y2 (" area["y2"] ")")
 }
 
 ; ─────────────────────────────────────────
